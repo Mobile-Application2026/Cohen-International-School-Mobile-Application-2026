@@ -37,28 +37,6 @@ const CARD_WIDTH =
 
 
 // =============================================================
-// ADMIN LOGIN
-// =============================================================
-
-const ADMIN_EMAIL =
-  "admin@123gmail.com";
-
-const ADMIN_PASSWORD =
-  "admin@123";
-
-
-// =============================================================
-// PARENT LOGIN
-// =============================================================
-
-const PARENT_EMAIL =
-  "parent123@gmail.com";
-
-const PARENT_PASSWORD =
-  "parent@123";
-
-
-// =============================================================
 // LOGIN SCREEN
 // =============================================================
 
@@ -113,122 +91,36 @@ const LoginScreen = ({
   // LOGIN
   // ===========================================================
 
-  const handleLogin = () => {
-
-    // Hide keyboard
+  const handleLogin = async () => {
     Keyboard.dismiss();
-
-    // Clear previous error
     setErrorMessage("");
 
-
-    // =========================================================
-    // VALIDATION
-    // =========================================================
-
-    if (
-      !email.trim() ||
-      !password.trim()
-    ) {
-
-      setErrorMessage(
-        "Please enter your email and password."
-      );
-
+    if (!email.trim() || !password.trim()) {
+      setErrorMessage("Please enter your User ID / Email and password.");
       return;
     }
-
-
-    // =========================================================
-    // NORMALIZE EMAIL
-    // =========================================================
-
-    const enteredEmail =
-      email.trim().toLowerCase();
-
-
-    // =========================================================
-    // CHECK ADMIN
-    // =========================================================
-
-    const isValidAdmin =
-      enteredEmail ===
-        ADMIN_EMAIL.toLowerCase() &&
-      password === ADMIN_PASSWORD;
-
-
-    // =========================================================
-    // CHECK PARENT
-    // =========================================================
-
-    const isValidParent =
-      enteredEmail ===
-        PARENT_EMAIL.toLowerCase() &&
-      password === PARENT_PASSWORD;
-
-
-    // =========================================================
-    // INVALID LOGIN
-    // =========================================================
-
-    if (
-      !isValidAdmin &&
-      !isValidParent
-    ) {
-
-      setErrorMessage(
-        "Invalid email or password."
-      );
-
-      return;
-    }
-
-
-    // =========================================================
-    // LOGIN SUCCESS
-    // =========================================================
 
     setLoading(true);
 
+    try {
+      const result = await login({
+        username: email.trim(),
+        email: email.trim(),
+        password: password.trim(),
+      });
 
-    // Temporary delay
-    // Later replace this with API call
-
-    setTimeout(() => {
-
+      if (!result.success) {
+        setErrorMessage(
+          result.error || "Invalid credentials. Please verify your details."
+        );
+      }
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || "An unexpected error occurred during login."
+      );
+    } finally {
       setLoading(false);
-
-
-      // =======================================================
-      // ADMIN LOGIN
-      // =======================================================
-
-      if (isValidAdmin) {
-
-        login(
-          enteredEmail,
-          "admin"
-        );
-
-        return;
-      }
-
-
-      // =======================================================
-      // PARENT LOGIN
-      // =======================================================
-
-      if (isValidParent) {
-
-        login(
-          enteredEmail,
-          "parent"
-        );
-
-        return;
-      }
-
-    }, 600);
+    }
   };
 
 
@@ -270,7 +162,6 @@ const LoginScreen = ({
 
       <StatusBar
         barStyle="light-content"
-        backgroundColor="#0B1C2C"
       />
 
 

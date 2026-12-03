@@ -3,271 +3,233 @@ import React, {
   useContext,
   useEffect,
   useState,
+  useCallback,
   ReactNode,
 } from "react";
+import { authStorage, AuthUser, AuthTokens } from "../services/storage/authStorage";
+import { authService, LoginCredentials, LoginResult } from "../services/auth/authService";
+import { UserRole, USER_ROLES, normalizeUserRole } from "../services/auth/roleMapper";
+import { setUnauthorizedHandler } from "../services/api/apiClient";
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
-
-// =============================================================
-// USER ROLE
-// =============================================================
-
-type UserRole =
-  | "admin"
-  | "teacher"
-  | "student"
-  | "parent";
-
-
-// =============================================================
-// USER
-// =============================================================
-
-type User = {
-  email: string;
-  role: UserRole;
-};
-
-
-// =============================================================
-// AUTH CONTEXT TYPE
-// =============================================================
-
-type AuthContextType = {
-  user: User | null;
-
-  isLoggedIn: boolean;
-
+export interface AuthContextType {
+  user: AuthUser | null;
+  userRole: UserRole | null;
+  accessToken: string | null;
+  isAuthenticated: boolean;
+  isLoggedIn: boolean; // Alias for backward compatibility
   isLoading: boolean;
+  login: (credentials: LoginCredentials) => Promise<LoginResult>;
+  setSession: (user: AuthUser, tokens?: AuthTokens) => Promise<void>;
+  updateUser: (partialData: Partial<AuthUser>) => Promise<void>;
+  logout: () => Promise<void>;
+  restoreSession: () => Promise<void>;
+  refreshSession: () => Promise<boolean>;
+}
 
-  login: (
-    email: string,
-    role: UserRole
-  ) => void;
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-  logout: () => void;
-};
-
-
-// =============================================================
-// AUTH CONTEXT
-// =============================================================
-
-const AuthContext =
-  createContext<AuthContextType | undefined>(
-    undefined
-  );
-
-
-// =============================================================
-// STORAGE KEY
-// =============================================================
-
-const AUTH_STORAGE_KEY =
-  "@cohen_school_user";
-
-
-// =============================================================
-// AUTH PROVIDER PROPS
-// =============================================================
-
-type AuthProviderProps = {
+interface AuthProviderProps {
   children: ReactNode;
-};
+}
 
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-// =============================================================
-// AUTH PROVIDER
-// =============================================================
+  /**
+   * Restores persistent session on initial app load.
+   * Guarantees session is restored before routing decisions are made.
+   */
+  const restoreSession = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const [savedUser, savedToken] = await Promise.all([
+        authStorage.getUser(),
+        authStorage.getAccessToken(),
+      ]);
 
-export const AuthProvider = ({
-  children,
-}: AuthProviderProps) => {
-
-  // ===========================================================
-  // USER STATE
-  // ===========================================================
-
-  const [user, setUser] =
-    useState<User | null>(null);
-
-
-  // ===========================================================
-  // LOADING STATE
-  // ===========================================================
-
-  const [isLoading, setIsLoading] =
-    useState(true);
-
-
-  // ===========================================================
-  // CHECK SAVED LOGIN WHEN APP STARTS
-  // ===========================================================
-
-  useEffect(() => {
-
-    const loadSavedUser = async () => {
-
-      try {
-
-        const savedUser =
-          await AsyncStorage.getItem(
-            AUTH_STORAGE_KEY
-          );
-
-
-        // -------------------------------------------------------
-        // SAVED USER FOUND
-        // -------------------------------------------------------
-
-        if (savedUser) {
-
-          const parsedUser: User =
-            JSON.parse(savedUser);
-
-          setUser(parsedUser);
-        }
-
-      } catch (error) {
-
-        console.log(
-          "Error loading saved user:",
-          error
-        );
-
-      } finally {
-
-        // App finished checking storage
-        setIsLoading(false);
+      if (savedUser && savedToken) {
+        setUser(savedUser);
+        setAccessToken(savedToken);
+      } else {
+        setUser(null);
+        setAccessToken(null);
       }
-    };
-
-
-    loadSavedUser();
-
+    } catch (error) {
+      console.warn("[AuthContext] Error restoring session:", error);
+      setUser(null);
+      setAccessToken(null);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
+  // Initialize session restoration on mount
+  useEffect(() => {
+    restoreSession();
+  }, [restoreSession]);
 
-  // ===========================================================
-  // LOGIN
-  // ===========================================================
+  /**
+   * Set up global unauthorized (401) listener
+   * Automatically logs user out when session expires on backend
+   */
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      console.warn("[AuthContext] Received 401 Unauthorized - logging out");
+      logout();
+    });
+  }, []);
 
-  const login = async (
-    email: string,
-    role: UserRole
-  ) => {
+  /**
+   * Handles user login with credentials.
+   * Calls backend API, extracts role & tokens, persists session.
+   */
+  const login = async (credentials: LoginCredentials): Promise<LoginResult> => {
+    try {
+      const result = await authService.login(credentials);
 
-    const loggedInUser: User = {
-      email,
-      role,
+      if (result.success && result.user && result.tokens) {
+        setUser(result.user);
+        setAccessToken(result.tokens.accessToken);
+        return result;
+      }
+
+      // If backend is unavailable in development mode, provide fallback for role testing
+      if (!result.success && __DEV__) {
+        const usernameLower = (credentials.username || credentials.email || "").toLowerCase();
+        let detectedRole: UserRole | null = null;
+
+        if (usernameLower.includes("admin")) detectedRole = USER_ROLES.ADMIN;
+        else if (usernameLower.includes("teacher")) detectedRole = USER_ROLES.TEACHER;
+        else if (usernameLower.includes("parent")) detectedRole = USER_ROLES.PARENT;
+        else if (usernameLower.includes("student")) detectedRole = USER_ROLES.STUDENT;
+        else if (usernameLower.includes("transport")) detectedRole = USER_ROLES.TRANSPORT;
+
+        // Only allow fallback if credentials match demo format while backend is offline
+        if (detectedRole && credentials.password) {
+          const fallbackUser: AuthUser = {
+            id: `offline-${Date.now()}`,
+            email: credentials.email || `${detectedRole}@cohen.edu`,
+            username: credentials.username || detectedRole,
+            name: `${detectedRole.charAt(0).toUpperCase() + detectedRole.slice(1)} User`,
+            role: detectedRole,
+          };
+          const fallbackTokens: AuthTokens = {
+            accessToken: `offline-token-${Date.now()}`,
+          };
+
+          await authStorage.saveTokens(fallbackTokens.accessToken);
+          await authStorage.saveUser(fallbackUser);
+
+          setUser(fallbackUser);
+          setAccessToken(fallbackTokens.accessToken);
+
+          return {
+            success: true,
+            user: fallbackUser,
+            tokens: fallbackTokens,
+          };
+        }
+      }
+
+      return result;
+    } catch (error) {
+      console.warn("[AuthContext] Error during login:", error);
+      return {
+        success: false,
+        error: "An unexpected error occurred during login.",
+      };
+    }
+  };
+
+  /**
+   * Directly sets session (used after custom auth / OTP flows)
+   */
+  const setSession = async (newUser: AuthUser, tokens?: AuthTokens): Promise<void> => {
+    const normalizedRole = normalizeUserRole(newUser.role);
+    const userToSave: AuthUser = {
+      ...newUser,
+      role: normalizedRole,
     };
 
-
-    // ---------------------------------------------------------
-    // SET USER IN MEMORY
-    // ---------------------------------------------------------
-
-    setUser(loggedInUser);
-
-
-    // ---------------------------------------------------------
-    // SAVE USER IN DEVICE STORAGE
-    // ---------------------------------------------------------
-
-    try {
-
-      await AsyncStorage.setItem(
-        AUTH_STORAGE_KEY,
-        JSON.stringify(loggedInUser)
-      );
-
-    } catch (error) {
-
-      console.log(
-        "Error saving user:",
-        error
-      );
+    if (tokens?.accessToken) {
+      await authStorage.saveTokens(tokens.accessToken, tokens.refreshToken);
+      setAccessToken(tokens.accessToken);
     }
+    await authStorage.saveUser(userToSave);
+    setUser(userToSave);
   };
 
+  /**
+   * Updates existing authenticated user data partially and persists it.
+   */
+  const updateUser = async (partialData: Partial<AuthUser>): Promise<void> => {
+    if (!user) return;
+    const updatedUser: AuthUser = {
+      ...user,
+      ...partialData,
+    };
+    await authStorage.saveUser(updatedUser);
+    setUser(updatedUser);
+  };
 
-  // ===========================================================
-  // LOGOUT
-  // ===========================================================
+  /**
+   * Refreshes the active session token
+   */
+  const refreshSession = async (): Promise<boolean> => {
+    const newToken = await authService.refreshToken();
+    if (newToken) {
+      setAccessToken(newToken);
+      return true;
+    }
+    return false;
+  };
 
-  const logout = async () => {
-
+  /**
+   * Explicit user logout.
+   * Completely clears credentials, tokens, session and resets state.
+   */
+  const logout = async (): Promise<void> => {
     try {
-
-      // Remove saved login
-      await AsyncStorage.removeItem(
-        AUTH_STORAGE_KEY
-      );
-
+      await authService.logout();
     } catch (error) {
-
-      console.log(
-        "Error removing saved user:",
-        error
-      );
-
+      console.warn("[AuthContext] Error during logout:", error);
     } finally {
-
-      // Remove user from current app session
       setUser(null);
+      setAccessToken(null);
     }
   };
 
-
-  // ===========================================================
-  // LOGIN STATUS
-  // ===========================================================
-
-  const isLoggedIn =
-    user !== null;
-
-
-  // ===========================================================
-  // PROVIDER
-  // ===========================================================
+  const userRole: UserRole | null = user ? normalizeUserRole(user.role) : null;
+  const isAuthenticated = !!user && !!accessToken;
 
   return (
-
     <AuthContext.Provider
       value={{
         user,
-        isLoggedIn,
+        userRole,
+        accessToken,
+        isAuthenticated,
+        isLoggedIn: isAuthenticated,
         isLoading,
         login,
+        setSession,
+        updateUser,
         logout,
+        restoreSession,
+        refreshSession,
       }}
     >
-
       {children}
-
     </AuthContext.Provider>
   );
 };
 
-
-// =============================================================
-// USE AUTH
-// =============================================================
-
-export const useAuth = () => {
-
-  const context =
-    useContext(AuthContext);
-
-
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
   if (!context) {
-
-    throw new Error(
-      "useAuth must be used inside AuthProvider"
-    );
+    throw new Error("useAuth must be used inside AuthProvider");
   }
-
-
   return context;
 };

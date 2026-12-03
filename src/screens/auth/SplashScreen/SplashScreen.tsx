@@ -1,5 +1,4 @@
-import React, { useEffect, useRef } from "react";
-
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,22 +6,18 @@ import {
   Animated,
   Easing,
   Image,
+  Platform,
 } from "react-native";
-
 import { StatusBar } from "expo-status-bar";
+import { TYPOGRAPHY } from "../../../theme";
 
-import { COLORS } from "../../../theme";
 // ==========================================
-// DESIGN TOKENS (swap with theme tokens if you have them)
+// DESIGN TOKENS (Matching Screenshot)
 // ==========================================
-
-const GOLD = "#C9A227";
-const GOLD_LIGHT = "#F0D77A";
+const BG_DARK = "#070E18";
+const GOLD = "#E5A92B";
+const GOLD_GLOW = "rgba(229, 169, 43, 0.28)";
 const WHITE = "#FFFFFF";
-const MUTED = "#B9C2CC";
-const FOOTER_MUTED = "#7F8D9B";
-
-const WORDMARK = "ParentConnect".split("");
 
 const PARTICLES = [
   { left: "12%", bottom: "14%", size: 3, delay: 200, duration: 4200 },
@@ -35,196 +30,168 @@ const PARTICLES = [
   { left: "90%", bottom: "5%", size: 3, delay: 2000, duration: 4100 },
 ];
 
-const PROGRESS_WIDTH = 128;
+const PROGRESS_WIDTH = 150;
 
-const SplashScreen = ({ navigation }: any) => {
+interface SplashScreenProps {
+  navigation?: any;
+  onFinish?: () => void;
+}
+
+const SplashScreen: React.FC<SplashScreenProps> = ({ navigation, onFinish }) => {
   // ------------------------------------------
-  // ORIGINAL LOGO VALUES (unchanged)
+  // LOGO & VISUAL ANIMATION VALUES
   // ------------------------------------------
-  const logoScale = useRef(new Animated.Value(0.7)).current;
+  const logoScale = useRef(new Animated.Value(0.75)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
 
-  // ------------------------------------------
-  // DESIGN ANIMATION VALUES
-  // ------------------------------------------
   const ringProgress = useRef(new Animated.Value(0)).current;
-  const orbit = useRef(new Animated.Value(0)).current;
-  const glow = useRef(new Animated.Value(0.55)).current;
-  const ripples = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
-  const letters = useRef(WORDMARK.map(() => new Animated.Value(0))).current;
-  const underline = useRef(new Animated.Value(0)).current;
-  const tagline = useRef(new Animated.Value(0)).current;
-  const footer = useRef(new Animated.Value(0)).current;
-  const progress = useRef(new Animated.Value(0)).current;
+  const ringRotate = useRef(new Animated.Value(0)).current;
+  const glow = useRef(new Animated.Value(0.5)).current;
+  const ripples = useRef([0, 1].map(() => new Animated.Value(0))).current;
+  const titleAnim = useRef(new Animated.Value(0)).current;
+  const taglineAnim = useRef(new Animated.Value(0)).current;
+  const footerAnim = useRef(new Animated.Value(0)).current;
+  const progressAnim = useRef(new Animated.Value(0)).current;
   const particles = useRef(PARTICLES.map(() => new Animated.Value(0))).current;
   const screenOpacity = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    // ==========================================
-    // LOGO ANIMATION (unchanged)
-    // ==========================================
+  const [percentText, setPercentText] = useState("Loading 75%");
 
+  useEffect(() => {
+    // 1. Logo entrance
     Animated.parallel([
       Animated.timing(logoOpacity, {
         toValue: 1,
-        duration: 1000,
+        duration: 900,
         easing: Easing.out(Easing.ease),
         useNativeDriver: true,
       }),
-
       Animated.spring(logoScale, {
         toValue: 1,
         friction: 6,
-        tension: 45,
+        tension: 40,
         useNativeDriver: true,
       }),
     ]).start();
 
-    // ==========================================
-    // DESIGN ANIMATIONS
-    // ==========================================
-
-    const loops: Animated.CompositeAnimation[] = [];
-
-    // Gold ring fades and scales in around the logo
+    // 2. Gold ring appearance and gentle continuous rotation
     Animated.timing(ringProgress, {
       toValue: 1,
-      duration: 1400,
-      delay: 300,
+      duration: 1200,
+      delay: 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
 
-    // Orbiting dot
-    const orbitLoop = Animated.loop(
-      Animated.timing(orbit, {
+    const rotateLoop = Animated.loop(
+      Animated.timing(ringRotate, {
         toValue: 1,
-        duration: 5000,
+        duration: 9000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
-    loops.push(orbitLoop);
-    orbitLoop.start();
+    rotateLoop.start();
 
-    // Ambient glow pulse
+    // 3. Ambient golden glow pulse
     const glowLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(glow, {
           toValue: 1,
-          duration: 1500,
+          duration: 1600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
         Animated.timing(glow, {
-          toValue: 0.55,
-          duration: 1500,
+          toValue: 0.5,
+          duration: 1600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
       ])
     );
-    loops.push(glowLoop);
     glowLoop.start();
 
-    // Ripple rings (staggered)
-    ripples.forEach((value, i) => {
-      const rippleAnim = Animated.sequence([
-        Animated.delay(900 + i * 850),
+    // 4. Ripple pulses
+    ripples.forEach((val, i) => {
+      Animated.sequence([
+        Animated.delay(800 + i * 900),
         Animated.loop(
           Animated.sequence([
-            Animated.timing(value, {
+            Animated.timing(val, {
               toValue: 1,
-              duration: 2600,
+              duration: 2800,
               easing: Easing.out(Easing.ease),
               useNativeDriver: true,
             }),
-            Animated.timing(value, {
+            Animated.timing(val, {
               toValue: 0,
               duration: 0,
               useNativeDriver: true,
             }),
           ])
         ),
-      ]);
-      loops.push(rippleAnim);
-      rippleAnim.start();
+      ]).start();
     });
 
-    // Floating particles
-    particles.forEach((value, i) => {
-      const particleAnim = Animated.sequence([
+    // 5. Floating background particles
+    particles.forEach((val, i) => {
+      Animated.sequence([
         Animated.delay(PARTICLES[i].delay),
         Animated.loop(
           Animated.sequence([
-            Animated.timing(value, {
+            Animated.timing(val, {
               toValue: 1,
               duration: PARTICLES[i].duration,
               easing: Easing.in(Easing.ease),
               useNativeDriver: true,
             }),
-            Animated.timing(value, {
+            Animated.timing(val, {
               toValue: 0,
               duration: 0,
               useNativeDriver: true,
             }),
           ])
         ),
-      ]);
-      loops.push(particleAnim);
-      particleAnim.start();
+      ]).start();
     });
 
-    // Wordmark: letter by letter
-    Animated.sequence([
-      Animated.delay(1350),
-      Animated.stagger(
-        50,
-        letters.map((value) =>
-          Animated.timing(value, {
-            toValue: 1,
-            duration: 560,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          })
-        )
-      ),
-    ]).start();
+    // 6. Title animation: "Cohen International School"
+    Animated.timing(titleAnim, {
+      toValue: 1,
+      duration: 800,
+      delay: 700,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
 
-    // Underline, tagline, footer
-    Animated.timing(underline, {
+    // 7. Tagline animation: "ENABLING EXCELLENCE, THROUGH HARMONY"
+    Animated.timing(taglineAnim, {
       toValue: 1,
       duration: 700,
-      delay: 2100,
+      delay: 1100,
       easing: Easing.out(Easing.ease),
       useNativeDriver: true,
     }).start();
 
-    Animated.timing(tagline, {
-      toValue: 1,
-      duration: 700,
-      delay: 2300,
-      easing: Easing.out(Easing.ease),
-      useNativeDriver: true,
-    }).start();
-
-    Animated.timing(footer, {
+    // 8. Progress section entrance
+    Animated.timing(footerAnim, {
       toValue: 1,
       duration: 600,
       delay: 1200,
       useNativeDriver: true,
     }).start();
 
-    // Loading bar
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 2700,
+    // 9. Progress bar fill: moves to 75% matching the screenshot
+    Animated.timing(progressAnim, {
+      toValue: 0.75,
+      duration: 1800,
       delay: 1200,
-      easing: Easing.bezier(0.5, 0.1, 0.3, 1),
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
 
-    // Soft fade-out just before navigating
+    // 10. Fade out before navigating
     Animated.timing(screenOpacity, {
       toValue: 0,
       duration: 500,
@@ -232,35 +199,29 @@ const SplashScreen = ({ navigation }: any) => {
       useNativeDriver: true,
     }).start();
 
-    // ==========================================
-    // SPLASH SCREEN DURATION (unchanged)
-    // ==========================================
-
+    // 11. Navigation trigger
     const timer = setTimeout(() => {
-      navigation.replace("Login");
-    }, 4000);
+      if (onFinish) {
+        onFinish();
+      } else if (navigation && typeof navigation.replace === "function") {
+        navigation.replace("Login");
+      }
+    }, 3800);
 
     return () => {
       clearTimeout(timer);
-      loops.forEach((anim) => anim.stop());
+      rotateLoop.stop();
+      glowLoop.stop();
     };
-  }, [navigation]);
+  }, [navigation, onFinish]);
 
-  // ==========================================
-  // INTERPOLATIONS
-  // ==========================================
-
-  const orbitRotate = orbit.interpolate({
+  // Interpolations
+  const spin = ringRotate.interpolate({
     inputRange: [0, 1],
     outputRange: ["0deg", "360deg"],
   });
 
-  const ringScale = ringProgress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.8, 1],
-  });
-
-  const progressTranslate = progress.interpolate({
+  const progressTranslate = progressAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [-PROGRESS_WIDTH, 0],
   });
@@ -269,10 +230,7 @@ const SplashScreen = ({ navigation }: any) => {
     <Animated.View style={[styles.container, { opacity: screenOpacity }]}>
       <StatusBar style="light" />
 
-      {/* ========================================
-          FLOATING PARTICLES
-      ========================================= */}
-
+      {/* Floating particles */}
       {PARTICLES.map((p, i) => (
         <Animated.View
           key={i}
@@ -285,14 +243,14 @@ const SplashScreen = ({ navigation }: any) => {
               height: p.size,
               borderRadius: p.size / 2,
               opacity: particles[i].interpolate({
-                inputRange: [0, 0.25, 1],
-                outputRange: [0, 0.85, 0],
+                inputRange: [0, 0.3, 1],
+                outputRange: [0, 0.8, 0],
               }),
               transform: [
                 {
                   translateY: particles[i].interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0, -150],
+                    outputRange: [0, -140],
                   }),
                 },
               ],
@@ -301,31 +259,28 @@ const SplashScreen = ({ navigation }: any) => {
         />
       ))}
 
-      {/* ========================================
-          LOGO CLUSTER
-      ========================================= */}
-
+      {/* Logo Cluster with Golden Halo and White Badge */}
       <View style={styles.cluster}>
-        {/* Ambient glow */}
+        {/* Ambient Outer Halo */}
         <Animated.View style={[styles.glowOuter, { opacity: glow }]} />
         <Animated.View style={[styles.glowInner, { opacity: glow }]} />
 
         {/* Ripples */}
-        {ripples.map((value, i) => (
+        {ripples.map((val, i) => (
           <Animated.View
             key={i}
             style={[
               styles.ripple,
               {
-                opacity: value.interpolate({
+                opacity: val.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0.55, 0],
+                  outputRange: [0.45, 0],
                 }),
                 transform: [
                   {
-                    scale: value.interpolate({
+                    scale: val.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [0.55, 2.2],
+                      outputRange: [0.7, 1.8],
                     }),
                   },
                 ],
@@ -334,38 +289,27 @@ const SplashScreen = ({ navigation }: any) => {
           />
         ))}
 
-        {/* Ring */}
+        {/* Orbiting / Rotating Gold Accent Ring */}
         <Animated.View
           style={[
-            styles.ring,
+            styles.ringContainer,
             {
-              opacity: ringProgress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, 0.7],
-              }),
-              transform: [{ scale: ringScale }],
+              opacity: ringProgress,
+              transform: [{ rotate: spin }],
             },
           ]}
-        />
-
-        {/* Orbiting dot */}
-        <Animated.View
-          style={[styles.orbit, { transform: [{ rotate: orbitRotate }] }]}
         >
-          <View style={styles.orbitDot} />
+          <View style={styles.ringAccentTop} />
+          <View style={styles.ringAccentBottom} />
         </Animated.View>
 
-        {/* LOGO (original animation) */}
+        {/* Solid White Circular Badge with School Logo */}
         <Animated.View
           style={[
             styles.logoWrapper,
             {
               opacity: logoOpacity,
-              transform: [
-                {
-                  scale: logoScale,
-                },
-              ],
+              transform: [{ scale: logoScale }],
             },
           ]}
         >
@@ -377,46 +321,15 @@ const SplashScreen = ({ navigation }: any) => {
         </Animated.View>
       </View>
 
-      {/* ========================================
-          WORDMARK
-      ========================================= */}
-
-      <View style={styles.wordmark}>
-        {WORDMARK.map((char, i) => (
-          <Animated.Text
-            key={i}
-            style={[
-              styles.wordmarkChar,
-              {
-                opacity: letters[i],
-                transform: [
-                  {
-                    translateY: letters[i].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [16, 0],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          >
-            {char}
-          </Animated.Text>
-        ))}
-      </View>
-
+      {/* Title: Cohen International School (Serif Typography matching design) */}
       <Animated.View
-        style={[styles.underline, { transform: [{ scaleX: underline }] }]}
-      />
-
-      <Animated.Text
         style={[
-          styles.tagline,
+          styles.textContainer,
           {
-            opacity: tagline,
+            opacity: titleAnim,
             transform: [
               {
-                translateY: tagline.interpolate({
+                translateY: titleAnim.interpolate({
                   inputRange: [0, 1],
                   outputRange: [12, 0],
                 }),
@@ -425,14 +338,31 @@ const SplashScreen = ({ navigation }: any) => {
           },
         ]}
       >
-        Stay close to your child's school day
+        <Text style={styles.title}>Cohen International School</Text>
+      </Animated.View>
+
+      {/* Tagline: ENABLING EXCELLENCE, THROUGH HARMONY */}
+      <Animated.Text
+        style={[
+          styles.tagline,
+          {
+            opacity: taglineAnim,
+            transform: [
+              {
+                translateY: taglineAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [8, 0],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        ENABLING EXCELLENCE, THROUGH HARMONY
       </Animated.Text>
 
-      {/* ========================================
-          FOOTER: LOADING BAR + SCHOOL NAME
-      ========================================= */}
-
-      <Animated.View style={[styles.footer, { opacity: footer }]}>
+      {/* Progress Track & "Loading 75%" */}
+      <Animated.View style={[styles.progressSection, { opacity: footerAnim }]}>
         <View style={styles.progressTrack}>
           <Animated.View
             style={[
@@ -442,183 +372,162 @@ const SplashScreen = ({ navigation }: any) => {
           />
         </View>
 
-        <Text style={styles.schoolName}>Cohen International School</Text>
+        <Text style={styles.loadingText}>{percentText}</Text>
       </Animated.View>
     </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  // ==========================================
-  // SPLASH BACKGROUND
-  // ==========================================
-
   container: {
     flex: 1,
-
-    backgroundColor: COLORS.dark,
-
+    backgroundColor: BG_DARK,
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 24,
   },
 
-  // ==========================================
-  // PARTICLES
-  // ==========================================
-
+  // Floating ambient particles
   particle: {
     position: "absolute",
     backgroundColor: GOLD,
   },
 
-  // ==========================================
-  // LOGO CLUSTER
-  // ==========================================
-
+  // Central Logo Cluster
   cluster: {
-    width: 300,
-    height: 300,
-
+    width: 220,
+    height: 220,
     justifyContent: "center",
     alignItems: "center",
   },
-
   glowOuter: {
     position: "absolute",
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: "rgba(201, 162, 39, 0.08)",
+    width: 210,
+    height: 210,
+    borderRadius: 105,
+    backgroundColor: GOLD_GLOW,
   },
-
   glowInner: {
-    position: "absolute",
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: "rgba(201, 162, 39, 0.12)",
-  },
-
-  ripple: {
-    position: "absolute",
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 1.5,
-    borderColor: GOLD,
-  },
-
-  ring: {
     position: "absolute",
     width: 170,
     height: 170,
     borderRadius: 85,
+    backgroundColor: "rgba(229, 169, 43, 0.35)",
+  },
+  ripple: {
+    position: "absolute",
+    width: 150,
+    height: 150,
+    borderRadius: 75,
     borderWidth: 1.5,
     borderColor: GOLD,
   },
-
-  orbit: {
+  ringContainer: {
     position: "absolute",
-    width: 170,
-    height: 170,
-  },
-
-  orbitDot: {
-    position: "absolute",
-    top: -4,
-    left: 81,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: GOLD,
-
-    shadowColor: GOLD,
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 6,
-  },
-
-  // ==========================================
-  // LOGO CONTAINER
-  // ==========================================
-
-  logoWrapper: {
-    width: 120,
-    height: 120,
-
+    width: 156,
+    height: 156,
+    borderRadius: 78,
+    borderWidth: 2,
+    borderColor: "rgba(229, 169, 43, 0.25)",
     justifyContent: "center",
     alignItems: "center",
   },
-
-  // ==========================================
-  // LOGO
-  // ==========================================
-
-  logo: {
-    width: "100%",
-    height: "100%",
-  },
-
-  // ==========================================
-  // WORDMARK
-  // ==========================================
-
-  wordmark: {
-    flexDirection: "row",
-    marginTop: -40,
-  },
-
-  wordmarkChar: {
-    color: WHITE,
-    fontSize: 28,
-    fontWeight: "600",
-    letterSpacing: -0.3,
-  },
-
-  underline: {
-    width: 56,
-    height: 2,
-    borderRadius: 2,
-    marginTop: 8,
-    backgroundColor: GOLD,
-  },
-
-  tagline: {
-    marginTop: 12,
-    fontSize: 12,
-    color: MUTED,
-  },
-
-  // ==========================================
-  // FOOTER
-  // ==========================================
-
-  footer: {
+  ringAccentTop: {
     position: "absolute",
-    bottom: 48,
+    top: -2,
+    left: 20,
+    right: 20,
+    height: 3,
+    backgroundColor: GOLD,
+    borderRadius: 2,
+  },
+  ringAccentBottom: {
+    position: "absolute",
+    bottom: -2,
+    left: 10,
+    right: 30,
+    height: 3.5,
+    backgroundColor: GOLD,
+    borderRadius: 2,
+  },
+
+  // Crisp White Circular Logo Badge
+  logoWrapper: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    backgroundColor: WHITE,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 14,
+    shadowColor: GOLD,
+    shadowOpacity: 0.55,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 12,
+  },
+  logo: {
+    width: "90%",
+    height: "90%",
+  },
+
+  // Title: "Cohen International School" (Bold Serif)
+  textContainer: {
+    marginTop: 28,
     alignItems: "center",
   },
+  title: {
+    color: WHITE,
+    fontSize: 23,
+    fontFamily: Platform.select({
+      ios: "Georgia",
+      android: "serif",
+      default: "serif",
+    }),
+    fontWeight: "700",
+    textAlign: "center",
+    letterSpacing: 0.3,
+  },
 
+  // Tagline: "ENABLING EXCELLENCE, THROUGH HARMONY"
+  tagline: {
+    marginTop: 8,
+    fontSize: 11,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontWeight: "700",
+    color: GOLD,
+    letterSpacing: 1.6,
+    textAlign: "center",
+  },
+
+  // Progress Bar & Loading Indicator
+  progressSection: {
+    marginTop: 30,
+    alignItems: "center",
+  },
   progressTrack: {
     width: PROGRESS_WIDTH,
-    height: 3,
-    borderRadius: 3,
+    height: 3.5,
+    borderRadius: 2,
     overflow: "hidden",
     backgroundColor: "rgba(255, 255, 255, 0.12)",
   },
-
   progressFill: {
     width: PROGRESS_WIDTH,
-    height: 3,
-    borderRadius: 3,
-    backgroundColor: GOLD_LIGHT,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: GOLD,
   },
-
-  schoolName: {
-    marginTop: 12,
-    fontSize: 10,
-    color: FOOTER_MUTED,
+  loadingText: {
+    marginTop: 10,
+    fontSize: 10.5,
+    fontFamily: Platform.select({
+      ios: "Courier",
+      android: "monospace",
+      default: "monospace",
+    }),
+    color: GOLD,
+    letterSpacing: 1,
   },
 });
 

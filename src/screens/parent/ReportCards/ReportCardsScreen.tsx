@@ -228,7 +228,7 @@ const TermBlock = ({ title, term }: { title: string; term: Term }) => (
 const ReportCardScreen = () => {
   const { selectedChild } = useParent();
   const { width } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
   const [activeCardId, setActiveCardId] = useState<string | number | null>(null);
 
   const isNarrow = width < 360;

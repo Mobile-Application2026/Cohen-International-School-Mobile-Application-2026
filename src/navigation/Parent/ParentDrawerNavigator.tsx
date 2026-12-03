@@ -111,7 +111,7 @@ const ParentDrawerContent = (
   props: DrawerContentComponentProps
 ) => {
   const insets = useSafeAreaInsets();
-const { logout } = useAuth();
+const { user, logout } = useAuth();
   // ===================================================
   // NAVIGATION
   // ===================================================
@@ -315,14 +315,6 @@ const { logout } = useAuth();
               )
             }
           />
-          <Drawer.Screen
-  name="EditProfile"
-  component={EditProfileScreen}
-  options={{
-    title: 'Edit Profile',
-    headerShown: true,
-  }}
-/>
 
           <DrawerItem
             icon="chatbubbles-outline"
@@ -387,7 +379,7 @@ const { logout } = useAuth();
               style={styles.userName}
               numberOfLines={1}
             >
-              Dr. Alok Mohanty
+              {user?.name || "Dr. Alok Mohanty"}
             </Text>
 
             <Text

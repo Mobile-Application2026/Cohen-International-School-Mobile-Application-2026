@@ -1,14 +1,6 @@
-
-import React from "react";
-
-import {
-  NavigationContainer,
-} from "@react-navigation/native";
-
-import {
-  useFonts,
-} from "expo-font";
-
+import React, { useState } from "react";
+import { NavigationContainer } from "@react-navigation/native";
+import { useFonts } from "expo-font";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -18,105 +10,36 @@ import {
 
 import AuthNavigator from "./AuthNavigator";
 import MainNavigator from "./MainNavigator";
+import SplashScreen from "../screens/auth/SplashScreen/SplashScreen";
+import { useAuth } from "../context/AuthContext";
 
-import {
-  useAuth,
-} from "../context/AuthContext";
+const RootNavigator: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [splashFinished, setSplashFinished] = useState(false);
 
-
-const RootNavigator = () => {
-
-  // =========================================================
-  // AUTH
-  // =========================================================
-
-  const {
-    isLoggedIn,
-    isLoading,
-  } = useAuth();
-
-
-  // =========================================================
-  // LOAD APPLICATION FONTS
-  // =========================================================
-
+  // Load application fonts
   const [fontsLoaded] = useFonts({
-
-    // =======================================================
-    // POPPINS
-    // =======================================================
-
-    "Poppins-Regular":
-      require("../../assets/fonts/Poppins-Regular.ttf"),
-
-    "Poppins-Medium":
-      require("../../assets/fonts/Poppins-Medium.ttf"),
-
-    "Poppins-SemiBold":
-      require("../../assets/fonts/Poppins-SemiBold.ttf"),
-
-    "Poppins-Bold":
-      require("../../assets/fonts/Poppins-Bold.ttf"),
-
-
-    // =======================================================
-    // INTER
-    // =======================================================
-
-    "Inter-Regular":
-      Inter_400Regular,
-
-    "Inter-Medium":
-      Inter_500Medium,
-
-    "Inter-SemiBold":
-      Inter_600SemiBold,
-
-    "Inter-Bold":
-      Inter_700Bold,
+    "Poppins-Regular": require("../../assets/fonts/Poppins-Regular.ttf"),
+    "Poppins-Medium": require("../../assets/fonts/Poppins-Medium.ttf"),
+    "Poppins-SemiBold": require("../../assets/fonts/Poppins-SemiBold.ttf"),
+    "Poppins-Bold": require("../../assets/fonts/Poppins-Bold.ttf"),
+    "Inter-Regular": Inter_400Regular,
+    "Inter-Medium": Inter_500Medium,
+    "Inter-SemiBold": Inter_600SemiBold,
+    "Inter-Bold": Inter_700Bold,
   });
 
-
-  // =========================================================
-  // WAIT UNTIL FONTS ARE LOADED
-  // =========================================================
-
-  if (!fontsLoaded) {
-    return null;
+  // Display Custom Splash Screen ONLY on initial application launch (3-4 seconds)
+  // Initializes authentication and restores saved session in parallel
+  if (!splashFinished || !fontsLoaded) {
+    return <SplashScreen onFinish={() => setSplashFinished(true)} />;
   }
-
-
-  // =========================================================
-  // WAIT UNTIL SAVED LOGIN IS CHECKED
-  // =========================================================
-
-  if (isLoading) {
-    return null;
-  }
-
-
-  // =========================================================
-  // ROOT NAVIGATION
-  // =========================================================
 
   return (
-
     <NavigationContainer>
-
-      {isLoggedIn ? (
-
-        <MainNavigator />
-
-      ) : (
-
-        <AuthNavigator />
-
-      )}
-
+      {isAuthenticated ? <MainNavigator /> : <AuthNavigator />}
     </NavigationContainer>
   );
 };
 
-
 export default RootNavigator;
-

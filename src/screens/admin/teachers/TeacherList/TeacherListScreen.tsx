@@ -137,7 +137,7 @@ const TeacherListScreen = () => {
               onPrev={handlePrevPage}
               onNext={handleNextPage}
             />
-          ) : null
+          ) : undefined
         }
       />
 
